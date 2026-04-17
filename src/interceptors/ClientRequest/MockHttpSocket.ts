@@ -304,6 +304,18 @@ export class MockHttpSocket extends MockSocket {
         this.push(chunk)
       })
       .on('error', (error) => {
+        // Do not forward the passthrough socket's errors once the
+        // mock socket has started being destroyed. Errors emitted by
+        // the passthrough socket at that point (e.g. `ECANCELED` from
+        // a connection aborted mid-flight) are a side effect of the
+        // destruction and would surface to the consumer as duplicate
+        // error events on top of the error already emitted by
+        // `MockHttpSocket.destroy()`.
+        // @see https://github.com/mswjs/msw/issues/2617
+        if (this.destroyed) {
+          return
+        }
+
         Reflect.set(this, '_hadError', Reflect.get(socket, '_hadError'))
         this.emit('error', error)
       })
